@@ -1,0 +1,64 @@
+project: testoracle
+detected_at: 2026-06-02
+persistence_mode: both
+strict_tdd: true
+
+context:
+  stack: "JHipster 8.7.0 monolith, Spring Boot, Gradle, Java 17, CommonJS npm scripts"
+  architecture: "Layered backend under com.mycompany.myapp: config, web, service, repository, domain, security"
+  persistence: "Oracle SQL, Spring Data JPA/Hibernate, Liquibase changelogs under src/main/resources/config/liquibase"
+  auth: "JWT resource-server security"
+  runtime: "Undertow, Hazelcast cache, Micrometer Prometheus, SpringDoc OpenAPI"
+  frontend: "No generated client framework; Node is used for scripts, Prettier, Husky, lint-staged"
+
+testing:
+  strict_tdd: true
+  strict_tdd_source: "No explicit marker found; enabled because Gradle/JUnit test runner exists."
+  runner:
+    framework: "JUnit Platform via Gradle"
+    unit_command: "./gradlew test"
+    integration_command: "./gradlew integrationTest"
+    full_command: "./gradlew test integrationTest jacocoTestReport"
+  layers:
+    unit:
+      available: true
+      evidence: "src/test/**/*Test.java and Gradle test task excluding *IT*/*IntTest*"
+    integration:
+      available: true
+      evidence: "src/test/**/*IT.java, @IntegrationTest, SpringBootTest, Testcontainers Oracle XE"
+    architecture:
+      available: true
+      evidence: "ArchUnit TechnicalStructureTest"
+    e2e:
+      available: false
+      evidence: "No Playwright/Cypress/Selenium config found; package scripts only package/start server for e2e profile"
+  coverage:
+    available: true
+    command: "./gradlew jacocoTestReport"
+    report: "build/reports/jacoco/test/jacocoTestReport.xml"
+  quality:
+    linter:
+      available: true
+      command: "./gradlew checkstyleNohttp"
+      tools: "Checkstyle and Spring NoHttp"
+    typechecker:
+      available: true
+      command: "./gradlew compileJava"
+      tools: "javac via Gradle Java plugin"
+    formatter:
+      available: true
+      command: "npm run prettier:check"
+      tools: "Prettier 3 with prettier-plugin-java and prettier-plugin-packagejson; Spotless Java Gradle plugin is configured"
+    static_analysis:
+      available: true
+      command: "./gradlew -Pprod clean check jacocoTestReport sonarqube"
+      tools: "SonarQube, Gradle Modernizer, ArchUnit"
+
+phase_rules:
+  propose: "State intent, scope, affected specs, and risks before implementation."
+  spec: "Write requirement deltas with concrete Given/When/Then scenarios."
+  design: "Keep design aligned with JHipster layered backend and existing Gradle/JUnit tooling."
+  tasks: "Break work into test-first, reviewable tasks."
+  apply: "Implement the smallest correct change; do not bypass existing generated conventions without evidence."
+  verify: "Run targeted tests first, then relevant Gradle/npm quality commands."
+  archive: "Sync completed spec deltas and keep Engram/OpenSpec context consistent."
