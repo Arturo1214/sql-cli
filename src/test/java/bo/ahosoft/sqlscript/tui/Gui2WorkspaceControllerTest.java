@@ -55,15 +55,16 @@ public class Gui2WorkspaceControllerTest {
         Gui2WorkspaceController controller = new Gui2WorkspaceController(session);
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
-        assertEquals("* [DEV] local [ORACLE]", components.explorer().getItemAt(0).toString());
-        assertEquals("  [DEV] reporting [POSTGRESQL]", components.explorer().getItemAt(1).toString());
+        assertEquals("* [DEV] local [ORACLE]", components.actionPane().getItemAt(0).toString());
+        assertEquals("  [DEV] reporting [POSTGRESQL]", components.actionPane().getItemAt(1).toString());
 
-        components.explorer().setSelectedIndex(1);
+        components.actionPane().setSelectedIndex(1);
+        controller.handleKeyStroke(new KeyStroke(KeyType.Tab));
         controller.handleEnter();
 
         assertEquals("reporting", session.activeConnectionName());
-        assertEquals("  [DEV] local [ORACLE]", components.explorer().getItemAt(0).toString());
-        assertEquals("* [DEV] reporting [POSTGRESQL]", components.explorer().getItemAt(1).toString());
+        assertEquals("  [DEV] local [ORACLE]", components.actionPane().getItemAt(0).toString());
+        assertEquals("* [DEV] reporting [POSTGRESQL]", components.actionPane().getItemAt(1).toString());
         assertEquals("editor", controller.focusName());
         assertTrue(components.sqlEditor().isFocused());
         assertEquals("Status: Active connection: reporting | Active: reporting [DEV]", components.statusText().getText());
@@ -76,7 +77,9 @@ public class Gui2WorkspaceControllerTest {
         Gui2WorkspaceController controller = new Gui2WorkspaceController(session);
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
-        components.explorer().setSelectedIndex(5);
+        components.selectCategory(1);
+        components.actionPane().setSelectedIndex(0);
+        controller.handleKeyStroke(new KeyStroke(KeyType.Tab));
         controller.handleEnter();
 
         assertEquals(null, executor.statement);
@@ -92,7 +95,9 @@ public class Gui2WorkspaceControllerTest {
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
         components.window().setTextGUI(textGUI);
-        components.explorer().setSelectedIndex(5);
+        components.selectCategory(1);
+        components.actionPane().setSelectedIndex(0);
+        controller.handleKeyStroke(new KeyStroke(KeyType.Tab));
         controller.handleEnter();
 
         assertNotNull(textGUI.lastAddedWindow);
@@ -106,7 +111,7 @@ public class Gui2WorkspaceControllerTest {
         assertTrue(hasButton(textGUI.lastAddedWindow.getComponent(), "Back"));
         assertTrue(hasButton(textGUI.lastAddedWindow.getComponent(), "Defaults"));
 
-        components.explorer().setSelectedIndex(6);
+        components.actionPane().setSelectedIndex(1);
         controller.handleEnter();
 
         assertEquals("New PostgreSQL connection", textGUI.lastAddedWindow.getTitle());
@@ -435,24 +440,27 @@ public class Gui2WorkspaceControllerTest {
         assertEquals("Status: Ready | Active: local [DEV]", components.statusText().getText());
         assertTrue(components.helpText().getText().contains("F1/? help"));
         assertFalse(components.helpText().getText().contains("Ctrl+H help"));
-        assertEquals("Language: English", components.explorer().getItemAt(12).toString());
+        components.selectCategory(6);
+        assertEquals("Language: English", components.actionPane().getItemAt(0).toString());
 
-        components.explorer().setSelectedIndex(12);
+        components.actionPane().setSelectedIndex(0);
         controller.handleEnter();
 
         assertEquals("Estado: Listo | Activa: local [DEV]", components.statusText().getText());
         assertTrue(components.helpText().getText().contains("F1/? ayuda"));
         assertFalse(components.helpText().getText().contains("Ctrl+H ayuda"));
-        assertEquals("Idioma: Espanol", components.explorer().getItemAt(12).toString());
+        components.selectCategory(6);
+        assertEquals("Idioma: Espanol", components.actionPane().getItemAt(0).toString());
         assertTrue(hasLabel(components.root(), "Editor SQL"));
         assertTrue(hasLabel(components.root(), "Resultados / Logs"));
         assertEquals("SPANISH", controller.languageName());
 
-        components.explorer().setSelectedIndex(12);
+        components.actionPane().setSelectedIndex(0);
         controller.handleEnter();
 
         assertEquals("Status: Ready | Active: local [DEV]", components.statusText().getText());
-        assertEquals("Language: English", components.explorer().getItemAt(12).toString());
+        components.selectCategory(6);
+        assertEquals("Language: English", components.actionPane().getItemAt(0).toString());
         assertTrue(hasLabel(components.root(), "SQL Editor"));
         assertTrue(hasLabel(components.root(), "Results / Logs"));
         assertEquals("ENGLISH", controller.languageName());
@@ -464,7 +472,8 @@ public class Gui2WorkspaceControllerTest {
         Gui2WorkspaceController controller = new Gui2WorkspaceController(session(executor));
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
-        components.explorer().setSelectedIndex(12);
+        components.selectCategory(6);
+        components.actionPane().setSelectedIndex(0);
         controller.handleEnter();
 
         components.sqlEditor().setText("tables user");
@@ -496,7 +505,11 @@ public class Gui2WorkspaceControllerTest {
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
         components.sqlEditor().setText("tables");
-        assertEquals("explorer", controller.focusName());
+        assertEquals("category", controller.focusName());
+
+        controller.handleKeyStroke(new KeyStroke(KeyType.Tab));
+        assertEquals("action", controller.focusName());
+        assertTrue(components.actionPane().isFocused());
 
         controller.handleKeyStroke(new KeyStroke(KeyType.Tab));
         assertEquals("editor", controller.focusName());
@@ -506,12 +519,14 @@ public class Gui2WorkspaceControllerTest {
         assertEquals("results", controller.focusName());
         controller.handleKeyStroke(new KeyStroke(KeyType.ReverseTab));
         assertEquals("editor", controller.focusName());
+        controller.handleKeyStroke(new KeyStroke(KeyType.ReverseTab));
+        assertEquals("action", controller.focusName());
 
         controller.handleKeyStroke(new KeyStroke(KeyType.F2));
-        assertEquals("explorer", controller.focusName());
-        assertTrue(components.explorer().isFocused());
+        assertEquals("category", controller.focusName());
+        assertTrue(components.categoryList().isFocused());
         controller.handleKeyStroke(new KeyStroke('b', true, false));
-        assertEquals("explorer", controller.focusName());
+        assertEquals("category", controller.focusName());
 
         controller.handleKeyStroke(new KeyStroke(KeyType.F3));
         assertEquals("editor", controller.focusName());
@@ -545,7 +560,7 @@ public class Gui2WorkspaceControllerTest {
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
         components.window().setTextGUI(textGUI);
-        components.explorer().setSelectedIndex(1);
+        components.actionPane().setSelectedIndex(1);
 
         assertTrue(components.window().handleInput(new KeyStroke('h', true, false)));
         assertEquals("Help", textGUI.lastAddedWindow.getTitle());
@@ -570,8 +585,12 @@ public class Gui2WorkspaceControllerTest {
         assertEquals(null, textGUI.lastAddedWindow);
 
         assertTrue(components.window().handleInput(new KeyStroke(KeyType.F2)));
-        assertEquals("explorer", controller.focusName());
-        assertTrue(components.explorer().isFocused());
+        assertEquals("category", controller.focusName());
+        assertTrue(components.categoryList().isFocused());
+
+        assertTrue(components.window().handleInput(new KeyStroke(KeyType.Enter)));
+        assertEquals("action", controller.focusName());
+        assertTrue(components.actionPane().isFocused());
 
         assertTrue(components.window().handleInput(new KeyStroke(KeyType.Enter)));
         assertEquals("reporting", session.activeConnectionName());
@@ -592,7 +611,7 @@ public class Gui2WorkspaceControllerTest {
         controller.resize(new com.googlecode.lanterna.TerminalSize(160, 48));
 
         assertEquals(new com.googlecode.lanterna.TerminalSize(160, 48), components.root().getPreferredSize());
-        assertEquals(160, components.explorer().getPreferredSize().getColumns());
+        assertEquals(48, components.categoryList().getPreferredSize().getColumns());
         assertEquals(160, components.sqlEditor().getPreferredSize().getColumns());
         assertEquals(160, components.resultsPanel().getPreferredSize().getColumns());
     }
@@ -1112,7 +1131,8 @@ public class Gui2WorkspaceControllerTest {
 
         assertTrue(result.created());
         assertEquals("pg", result.config().username());
-        assertEquals(14, components.explorer().getItemCount());
+        assertEquals(3, components.actionPane().getItemCount());
+        assertEquals("* [DEV] analytics [POSTGRESQL]", components.actionPane().getItemAt(0).toString());
         assertEquals("Status: Connection saved: analytics | Active: analytics [DEV]", components.statusText().getText());
     }
 
@@ -1125,9 +1145,10 @@ public class Gui2WorkspaceControllerTest {
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
         components.window().setTextGUI(textGUI);
-        components.explorer().setSelectedIndex(1);
+        components.actionPane().setSelectedIndex(1);
+        controller.handleKeyStroke(new KeyStroke(KeyType.Tab));
         controller.handleEnter();
-        components.explorer().setSelectedIndex(1);
+        components.actionPane().setSelectedIndex(1);
 
         controller.editSelectedConnection();
         assertEquals("Edit PostgreSQL connection", textGUI.lastAddedWindow.getTitle());
@@ -1154,9 +1175,9 @@ public class Gui2WorkspaceControllerTest {
 
         assertTrue(edited.created());
         assertEquals("reporting-renamed", session.activeConnectionName());
-        assertEquals("* [QA] reporting-renamed [POSTGRESQL]", components.explorer().getItemAt(1).toString());
+        assertEquals("* [QA] reporting-renamed [POSTGRESQL]", components.actionPane().getItemAt(1).toString());
 
-        components.explorer().setSelectedIndex(1);
+        components.actionPane().setSelectedIndex(1);
         assertTrue(controller.testSelectedConnection(250L));
         assertTrue(components.resultsText().getText().contains("Connection test succeeded"));
         assertEquals("reporting-renamed", session.activeConnectionName());
@@ -1166,7 +1187,7 @@ public class Gui2WorkspaceControllerTest {
         assertTrue(controller.deleteSelectedConnection(true));
         assertEquals(null, session.activeConnectionName());
         assertTrue(components.statusText().getText().contains("Active: none"));
-        assertEquals("New Oracle connection", components.explorer().getItemAt(4).toString());
+        assertEquals("  [DEV] local [ORACLE]", components.actionPane().getItemAt(0).toString());
     }
 
     @Test
@@ -1176,7 +1197,7 @@ public class Gui2WorkspaceControllerTest {
 
         Gui2WorkspaceLayout.WorkspaceComponents components = controller.build();
         components.window().setTextGUI(textGUI);
-        components.explorer().setSelectedIndex(1);
+        components.actionPane().setSelectedIndex(1);
 
         controller.deleteSelectedConnection();
 
@@ -1189,7 +1210,7 @@ public class Gui2WorkspaceControllerTest {
 
         assertEquals(0, textGUI.windows.size());
         assertFalse(components.resultsText().getText().contains("reporting?"));
-        assertEquals("New Oracle connection", components.explorer().getItemAt(4).toString());
+        assertEquals("* [DEV] local [ORACLE]", components.actionPane().getItemAt(0).toString());
     }
 
     @Test
@@ -1207,7 +1228,9 @@ public class Gui2WorkspaceControllerTest {
 
         assertFalse(cancelled.created());
         assertEquals("Connection creation cancelled", components.resultsText().getText());
-        assertEquals(13, components.explorer().getItemCount());
+        assertEquals(2, components.actionPane().getItemCount());
+        assertEquals("* [DEV] local [ORACLE]", components.actionPane().getItemAt(0).toString());
+        assertEquals("  [DEV] reporting [POSTGRESQL]", components.actionPane().getItemAt(1).toString());
     }
 
     private InteractiveWorkspace.Session session(CapturingExecutor executor) throws Exception {

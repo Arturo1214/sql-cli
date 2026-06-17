@@ -55,10 +55,38 @@ public final class TuiMessages {
         return language == TuiLanguage.SPANISH ? "Idioma: Espanol" : "Language: English";
     }
 
+    String categoryConnections() {
+        return language == TuiLanguage.SPANISH ? "Conexiones" : "Connections";
+    }
+
+    String categoryNewConnection() {
+        return language == TuiLanguage.SPANISH ? "Nueva conexion" : "New Connection";
+    }
+
+    String categoryConnectionActions() {
+        return language == TuiLanguage.SPANISH ? "Acciones de conexion" : "Connection Actions";
+    }
+
+    String categorySqlFiles() {
+        return language == TuiLanguage.SPANISH ? "Archivos SQL" : "SQL Files";
+    }
+
+    String categoryResultsExport() {
+        return language == TuiLanguage.SPANISH ? "Exportar resultados" : "Results Export";
+    }
+
+    String categoryQueryLibrary() {
+        return language == TuiLanguage.SPANISH ? "Biblioteca de consultas" : "Query Library";
+    }
+
+    String categorySettingsHelp() {
+        return language == TuiLanguage.SPANISH ? "Configuracion / Ayuda" : "Settings / Help";
+    }
+
     public String helpHint() {
         return language == TuiLanguage.SPANISH
-            ? "Ctrl+R ejecutar | F6 abrir SQL | F9 guardar consulta | F10 biblioteca | editar/probar/eliminar conexiones | F7/F8 exportar CSV | F1/? ayuda | Tab foco | Esc cerrar | diagnosticos SQL"
-            : "Ctrl+R run | F6 open SQL | F9 save query | F10 library | edit/test/delete connections | F7/F8 export CSV | F1/? help | Tab focus | Esc close | SQL diagnostics";
+            ? "Ctrl+R ejecutar | F6 abrir SQL | F9 guardar consulta | F10 biblioteca | editar/probar/eliminar conexiones | F7/F8 exportar CSV | F1/? ayuda | Tab foco | paneles Izq/Der | Esc cerrar | diagnosticos SQL"
+            : "Ctrl+R run | F6 open SQL | F9 save query | F10 library | edit/test/delete connections | F7/F8 export CSV | F1/? help | Tab focus | Left/Right panes | Esc close | SQL diagnostics";
     }
 
     public String statusText(WorkspaceDashboardRenderer.DashboardState state) {
@@ -200,6 +228,7 @@ public final class TuiMessages {
                 "F2/Ctrl+B: enfocar Conexiones\n" +
                 "F3/Ctrl+E: enfocar Editor SQL\n" +
                 "Tab/Shift+Tab: mover foco\n" +
+                "Menu categorizado: Arriba/Abajo elige una categoria o accion; Izquierda/Derecha alterna entre paneles; Enter abre la categoria o ejecuta la accion.\n" +
                 "F5/Ctrl+R: ejecutar SQL o comando\n" +
                 "F6: abrir archivo .sql desde una ruta del servidor\n" +
                 "F9: guardar el SQL actual en la biblioteca de consultas\n" +
@@ -228,6 +257,7 @@ public final class TuiMessages {
             "F2/Ctrl+B: focus Connections\n" +
             "F3/Ctrl+E: focus SQL Editor\n" +
             "Tab/Shift+Tab: move focus\n" +
+            "Categorized menu: Up/Down selects a category or action; Left/Right switches panes; Enter opens the category or runs the action.\n" +
             "F5/Ctrl+R: execute SQL or command\n" +
             "F6: open a .sql file from a server path\n" +
             "F9: save current SQL to the query library\n" +

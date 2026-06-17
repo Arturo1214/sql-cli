@@ -18,6 +18,8 @@ import com.googlecode.lanterna.gui2.TextBox;
 import com.googlecode.lanterna.gui2.Window;
 import com.googlecode.lanterna.input.KeyStroke;
 import com.googlecode.lanterna.input.KeyType;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class Gui2WorkspaceLayout {
@@ -59,7 +61,11 @@ public class Gui2WorkspaceLayout {
         window.setHints(java.util.Arrays.asList(Window.Hint.FULL_SCREEN));
         window.setCloseWindowWithEscape(true);
 
-        ActionListBox explorer = explorerFor(state, actions, layoutSize.explorerSize());
+        List<NavigationCategory> navigation = navigationFor(state, actions);
+        ActionListBox categoryList = new ClampedActionListBox(layoutSize.categorySize());
+        ActionListBox actionPane = new ClampedActionListBox(layoutSize.actionSize());
+        Panel navigationPanel = navigationPanelFor(categoryList, actionPane, layoutSize);
+        populateNavigation(categoryList, actionPane, navigation);
         TextBox sqlEditor = new TextBox(layoutSize.editorSize(), valueOrEmpty(state.buffer()), TextBox.Style.MULTI_LINE);
         sqlEditor.setCaretWarp(false);
         sqlEditor.setHorizontalFocusSwitching(false);
@@ -87,7 +93,7 @@ public class Gui2WorkspaceLayout {
         Label titleText = new Label(messages.windowTitle());
         titleText.setPreferredSize(layoutSize.footerSize());
         root.addComponent(titleText);
-        root.addComponent(explorer);
+        root.addComponent(navigationPanel);
         root.addComponent(editorPanel);
         root.addComponent(resultsPanel);
         root.addComponent(statusText);
@@ -98,7 +104,10 @@ public class Gui2WorkspaceLayout {
         return new WorkspaceComponents(
             window,
             root,
-            explorer,
+            navigationPanel,
+            categoryList,
+            actionPane,
+            navigation,
             sqlEditor,
             resultsPanel,
             resultsText,
@@ -113,7 +122,9 @@ public class Gui2WorkspaceLayout {
     public void resize(WorkspaceComponents components, TerminalSize terminalSize) {
         LayoutSize layoutSize = LayoutSize.from(terminalSize);
         components.root().setPreferredSize(layoutSize.rootSize());
-        components.explorer().setPreferredSize(layoutSize.explorerSize());
+        components.navigationPanel().setPreferredSize(layoutSize.navigationSize());
+        components.categoryList().setPreferredSize(layoutSize.categorySize());
+        components.actionPane().setPreferredSize(layoutSize.actionSize());
         components.sqlEditor().setPreferredSize(layoutSize.editorSize());
         components.resultsPanel().setPreferredSize(layoutSize.resultsSize());
         components.resultsText().setLabelWidth(Integer.valueOf(layoutSize.resultsTextSize().getColumns()));
@@ -122,16 +133,6 @@ public class Gui2WorkspaceLayout {
         components.helpText().setPreferredSize(layoutSize.footerSize());
         components.titleText().setPreferredSize(layoutSize.footerSize());
         components.window().invalidate();
-    }
-
-    private ActionListBox explorerFor(
-        WorkspaceDashboardRenderer.DashboardState state,
-        WorkspaceUiActions actions,
-        TerminalSize preferredSize
-    ) {
-        ActionListBox explorer = new ClampedActionListBox(preferredSize);
-        populateExplorer(explorer, state, actions);
-        return explorer;
     }
 
     private BasicWindow windowFor(final WorkspaceUiActions actions) {
@@ -146,96 +147,230 @@ public class Gui2WorkspaceLayout {
         };
     }
 
-    private void populateExplorer(ActionListBox explorer, WorkspaceDashboardRenderer.DashboardState state, WorkspaceUiActions actions) {
-        List<WorkspaceDashboardRenderer.ConnectionSummary> connections = state.connections();
+    private Panel navigationPanelFor(ActionListBox categoryList, ActionListBox actionPane, LayoutSize layoutSize) {
+        Panel panel = new Panel(new LinearLayout(layoutSize.compact() ? Direction.VERTICAL : Direction.HORIZONTAL));
+        panel.setPreferredSize(layoutSize.navigationSize());
+        panel.addComponent(categoryList);
+        panel.addComponent(actionPane);
+        return panel;
+    }
+
+    private void populateNavigation(
+        final ActionListBox categoryList,
+        final ActionListBox actionPane,
+        final List<NavigationCategory> navigation
+    ) {
+        categoryList.clearItems();
         int index = 0;
-        for (WorkspaceDashboardRenderer.ConnectionSummary connection : connections) {
+        for (final NavigationCategory category : navigation) {
             final int selectedIndex = index;
-            explorer.addItem(
-                connectionLabel(connection),
+            categoryList.addItem(
+                category.label(),
                 new Runnable() {
                     public void run() {
-                        actions.selectConnection(selectedIndex);
+                        selectCategory(categoryList, actionPane, navigation, selectedIndex);
                     }
                 }
             );
             index++;
         }
-        if (!connections.isEmpty()) {
-            explorer.addItem(
+        selectCategory(categoryList, actionPane, navigation, 0);
+    }
+
+    private void selectCategory(ActionListBox categoryList, ActionListBox actionPane, List<NavigationCategory> navigation, int index) {
+        if (navigation.isEmpty()) {
+            actionPane.clearItems();
+            return;
+        }
+        int selectedIndex = Math.max(0, Math.min(index, navigation.size() - 1));
+        categoryList.setSelectedIndex(selectedIndex);
+        populateActionPane(actionPane, navigation.get(selectedIndex));
+    }
+
+    private void refreshSelectedCategory(ActionListBox categoryList, ActionListBox actionPane, List<NavigationCategory> navigation) {
+        selectCategory(categoryList, actionPane, navigation, categoryList.getSelectedIndex());
+    }
+
+    private void populateActionPane(ActionListBox actionPane, NavigationCategory category) {
+        actionPane.clearItems();
+        for (NavigationAction action : category.actions()) {
+            actionPane.addItem(action.label(), action.callback());
+        }
+        if (actionPane.getItemCount() > 0) {
+            actionPane.setSelectedIndex(0);
+        }
+    }
+
+    private List<NavigationCategory> navigationFor(WorkspaceDashboardRenderer.DashboardState state, WorkspaceUiActions actions) {
+        List<NavigationCategory> categories = new ArrayList<NavigationCategory>();
+        categories.add(new NavigationCategory(CategoryKey.CONNECTIONS, messages.categoryConnections(), connectionActions(state, actions)));
+        categories.add(new NavigationCategory(CategoryKey.NEW_CONNECTION, messages.categoryNewConnection(), newConnectionActions(actions)));
+        categories.add(
+            new NavigationCategory(
+                CategoryKey.CONNECTION_ACTIONS,
+                messages.categoryConnectionActions(),
+                selectedConnectionActions(state, actions)
+            )
+        );
+        categories.add(new NavigationCategory(CategoryKey.SQL_FILES, messages.categorySqlFiles(), sqlFileActions(actions)));
+        categories.add(new NavigationCategory(CategoryKey.RESULTS_EXPORT, messages.categoryResultsExport(), exportActions(actions)));
+        categories.add(new NavigationCategory(CategoryKey.QUERY_LIBRARY, messages.categoryQueryLibrary(), queryLibraryActions(actions)));
+        categories.add(new NavigationCategory(CategoryKey.SETTINGS_HELP, messages.categorySettingsHelp(), settingsActions(actions)));
+        return Collections.unmodifiableList(categories);
+    }
+
+    private List<NavigationAction> connectionActions(WorkspaceDashboardRenderer.DashboardState state, WorkspaceUiActions actions) {
+        List<NavigationAction> actionsList = new ArrayList<NavigationAction>();
+        List<WorkspaceDashboardRenderer.ConnectionSummary> connections = state.connections();
+        int index = 0;
+        for (WorkspaceDashboardRenderer.ConnectionSummary connection : connections) {
+            final int selectedIndex = index;
+            actionsList.add(
+                new NavigationAction(
+                    connectionLabel(connection),
+                    new Runnable() {
+                        public void run() {
+                            actions.selectConnection(selectedIndex);
+                        }
+                    },
+                    Integer.valueOf(selectedIndex)
+                )
+            );
+            index++;
+        }
+        return Collections.unmodifiableList(actionsList);
+    }
+
+    private List<NavigationAction> newConnectionActions(final WorkspaceUiActions actions) {
+        List<NavigationAction> actionsList = new ArrayList<NavigationAction>();
+        actionsList.add(new NavigationAction(messages.newOracleConnection(), dialogAction(actions, DatabaseType.ORACLE), null));
+        actionsList.add(new NavigationAction(messages.newPostgresqlConnection(), dialogAction(actions, DatabaseType.POSTGRESQL), null));
+        return Collections.unmodifiableList(actionsList);
+    }
+
+    private List<NavigationAction> selectedConnectionActions(
+        WorkspaceDashboardRenderer.DashboardState state,
+        final WorkspaceUiActions actions
+    ) {
+        if (state.connections().isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<NavigationAction> actionsList = new ArrayList<NavigationAction>();
+        actionsList.add(
+            new NavigationAction(
                 messages.editSelectedConnectionAction(),
                 new Runnable() {
                     public void run() {
                         actions.editSelectedConnection();
                     }
-                }
-            );
-            explorer.addItem(
+                },
+                null
+            )
+        );
+        actionsList.add(
+            new NavigationAction(
                 messages.testSelectedConnectionAction(),
                 new Runnable() {
                     public void run() {
                         actions.testSelectedConnection();
                     }
-                }
-            );
-            explorer.addItem(
+                },
+                null
+            )
+        );
+        actionsList.add(
+            new NavigationAction(
                 messages.deleteSelectedConnectionAction(),
                 new Runnable() {
                     public void run() {
                         actions.deleteSelectedConnection();
                     }
-                }
-            );
-        }
-        explorer.addItem(messages.newOracleConnection(), dialogAction(actions, DatabaseType.ORACLE));
-        explorer.addItem(messages.newPostgresqlConnection(), dialogAction(actions, DatabaseType.POSTGRESQL));
-        explorer.addItem(
-            messages.loadSqlFileAction(),
-            new Runnable() {
-                public void run() {
-                    actions.openSqlFileDialog();
-                }
-            }
+                },
+                null
+            )
         );
-        explorer.addItem(
-            messages.saveQueryToLibraryAction(),
-            new Runnable() {
-                public void run() {
-                    actions.openSaveQueryDialog();
-                }
-            }
+        return Collections.unmodifiableList(actionsList);
+    }
+
+    private List<NavigationAction> sqlFileActions(final WorkspaceUiActions actions) {
+        return Collections.singletonList(
+            new NavigationAction(
+                messages.loadSqlFileAction(),
+                new Runnable() {
+                    public void run() {
+                        actions.openSqlFileDialog();
+                    }
+                },
+                null
+            )
         );
-        explorer.addItem(
-            messages.openQueryLibraryAction(),
-            new Runnable() {
-                public void run() {
-                    actions.openQueryLibraryDialog();
-                }
-            }
+    }
+
+    private List<NavigationAction> queryLibraryActions(final WorkspaceUiActions actions) {
+        List<NavigationAction> actionsList = new ArrayList<NavigationAction>();
+        actionsList.add(
+            new NavigationAction(
+                messages.saveQueryToLibraryAction(),
+                new Runnable() {
+                    public void run() {
+                        actions.openSaveQueryDialog();
+                    }
+                },
+                null
+            )
         );
-        explorer.addItem(
-            messages.exportCurrentPageAction(),
-            new Runnable() {
-                public void run() {
-                    actions.openExportDialog(ExportScope.CURRENT_PAGE);
-                }
-            }
+        actionsList.add(
+            new NavigationAction(
+                messages.openQueryLibraryAction(),
+                new Runnable() {
+                    public void run() {
+                        actions.openQueryLibraryDialog();
+                    }
+                },
+                null
+            )
         );
-        explorer.addItem(
-            messages.exportAllPagesAction(),
-            new Runnable() {
-                public void run() {
-                    actions.openExportDialog(ExportScope.ALL_PAGES);
-                }
-            }
+        return Collections.unmodifiableList(actionsList);
+    }
+
+    private List<NavigationAction> exportActions(final WorkspaceUiActions actions) {
+        List<NavigationAction> actionsList = new ArrayList<NavigationAction>();
+        actionsList.add(
+            new NavigationAction(
+                messages.exportCurrentPageAction(),
+                new Runnable() {
+                    public void run() {
+                        actions.openExportDialog(ExportScope.CURRENT_PAGE);
+                    }
+                },
+                null
+            )
         );
-        explorer.addItem(
-            messages.languageAction(),
-            new Runnable() {
-                public void run() {
-                    actions.switchLanguage();
-                }
-            }
+        actionsList.add(
+            new NavigationAction(
+                messages.exportAllPagesAction(),
+                new Runnable() {
+                    public void run() {
+                        actions.openExportDialog(ExportScope.ALL_PAGES);
+                    }
+                },
+                null
+            )
+        );
+        return Collections.unmodifiableList(actionsList);
+    }
+
+    private List<NavigationAction> settingsActions(final WorkspaceUiActions actions) {
+        return Collections.singletonList(
+            new NavigationAction(
+                messages.languageAction(),
+                new Runnable() {
+                    public void run() {
+                        actions.switchLanguage();
+                    }
+                },
+                null
+            )
         );
     }
 
@@ -284,7 +419,10 @@ public class Gui2WorkspaceLayout {
 
         private final BasicWindow window;
         private final Panel root;
-        private final ActionListBox explorer;
+        private final Panel navigationPanel;
+        private final ActionListBox categoryList;
+        private final ActionListBox actionPane;
+        private List<NavigationCategory> navigation;
         private final TextBox sqlEditor;
         private final Panel resultsPanel;
         private final Label resultsText;
@@ -297,7 +435,10 @@ public class Gui2WorkspaceLayout {
         public WorkspaceComponents(
             BasicWindow window,
             Panel root,
-            ActionListBox explorer,
+            Panel navigationPanel,
+            ActionListBox categoryList,
+            ActionListBox actionPane,
+            List<NavigationCategory> navigation,
             TextBox sqlEditor,
             Panel resultsPanel,
             Label resultsText,
@@ -309,7 +450,10 @@ public class Gui2WorkspaceLayout {
         ) {
             this.window = window;
             this.root = root;
-            this.explorer = explorer;
+            this.navigationPanel = navigationPanel;
+            this.categoryList = categoryList;
+            this.actionPane = actionPane;
+            this.navigation = navigation;
             this.sqlEditor = sqlEditor;
             this.resultsPanel = resultsPanel;
             this.resultsText = resultsText;
@@ -329,7 +473,19 @@ public class Gui2WorkspaceLayout {
         }
 
         public ActionListBox explorer() {
-            return explorer;
+            return categoryList;
+        }
+
+        public Panel navigationPanel() {
+            return navigationPanel;
+        }
+
+        public ActionListBox categoryList() {
+            return categoryList;
+        }
+
+        public ActionListBox actionPane() {
+            return actionPane;
         }
 
         public TextBox sqlEditor() {
@@ -367,11 +523,98 @@ public class Gui2WorkspaceLayout {
         }
 
         public void rebuildExplorer(WorkspaceDashboardRenderer.DashboardState state, WorkspaceUiActions actions) {
-            explorer.clearItems();
-            Gui2WorkspaceLayout.this.populateExplorer(explorer, state, actions);
-            if (explorer.getItemCount() > 0) {
-                explorer.setSelectedIndex(Math.max(0, Math.min(explorer.getSelectedIndex(), explorer.getItemCount() - 1)));
+            int selectedCategory = categoryList.getSelectedIndex();
+            this.navigation = Gui2WorkspaceLayout.this.navigationFor(state, actions);
+            Gui2WorkspaceLayout.this.populateNavigation(categoryList, actionPane, navigation);
+            selectCategory(selectedCategory);
+        }
+
+        public void selectCategory(int index) {
+            Gui2WorkspaceLayout.this.selectCategory(categoryList, actionPane, navigation, index);
+        }
+
+        public void refreshSelectedCategory() {
+            Gui2WorkspaceLayout.this.refreshSelectedCategory(categoryList, actionPane, navigation);
+        }
+
+        public NavigationCategory selectedCategory() {
+            int index = categoryList.getSelectedIndex();
+            if (index < 0 || index >= navigation.size()) {
+                return null;
             }
+            return navigation.get(index);
+        }
+
+        public NavigationAction selectedAction() {
+            NavigationCategory category = selectedCategory();
+            if (category == null) {
+                return null;
+            }
+            int index = actionPane.getSelectedIndex();
+            if (index < 0 || index >= category.actions().size()) {
+                return null;
+            }
+            return category.actions().get(index);
+        }
+    }
+
+    enum CategoryKey {
+        CONNECTIONS,
+        NEW_CONNECTION,
+        CONNECTION_ACTIONS,
+        SQL_FILES,
+        RESULTS_EXPORT,
+        QUERY_LIBRARY,
+        SETTINGS_HELP,
+    }
+
+    static final class NavigationCategory {
+
+        private final CategoryKey key;
+        private final String label;
+        private final List<NavigationAction> actions;
+
+        NavigationCategory(CategoryKey key, String label, List<NavigationAction> actions) {
+            this.key = key;
+            this.label = label;
+            this.actions = actions == null ? Collections.<NavigationAction>emptyList() : actions;
+        }
+
+        CategoryKey key() {
+            return key;
+        }
+
+        String label() {
+            return label;
+        }
+
+        List<NavigationAction> actions() {
+            return actions;
+        }
+    }
+
+    static final class NavigationAction {
+
+        private final String label;
+        private final Runnable callback;
+        private final Integer connectionIndex;
+
+        NavigationAction(String label, Runnable callback, Integer connectionIndex) {
+            this.label = label;
+            this.callback = callback;
+            this.connectionIndex = connectionIndex;
+        }
+
+        String label() {
+            return label;
+        }
+
+        Runnable callback() {
+            return callback;
+        }
+
+        Integer connectionIndex() {
+            return connectionIndex;
         }
     }
 
@@ -380,18 +623,19 @@ public class Gui2WorkspaceLayout {
         private final int columns;
         private final int rows;
         private final int contentRows;
-        private final int explorerRows;
+        private final int navigationRows;
+        private final boolean compact;
         private final int editorRows;
         private final int resultsRows;
 
         private LayoutSize(TerminalSize terminalSize) {
             int terminalColumns = Math.max(1, terminalSize.getColumns());
             int terminalRows = Math.max(1, terminalSize.getRows());
-            boolean compact = terminalColumns < COMPACT_WIDTH || terminalRows < COMPACT_HEIGHT;
+            this.compact = terminalColumns < COMPACT_WIDTH || terminalRows < COMPACT_HEIGHT;
             this.columns = terminalColumns;
             this.rows = terminalRows;
             this.contentRows = Math.max(MIN_CONTENT_ROWS, terminalRows - CHROME_ROWS);
-            this.explorerRows = compact ? 4 : 6;
+            this.navigationRows = compact ? 8 : 6;
             this.editorRows = compact ? Math.max(6, contentRows / 2) : Math.max(6, ((contentRows * 2) / 3) - 1);
             this.resultsRows = Math.max(3, contentRows - editorRows - 2);
         }
@@ -404,8 +648,22 @@ public class Gui2WorkspaceLayout {
             return new TerminalSize(columns, rows);
         }
 
-        public TerminalSize explorerSize() {
-            return new TerminalSize(columns, explorerRows);
+        public boolean compact() {
+            return compact;
+        }
+
+        public TerminalSize navigationSize() {
+            return new TerminalSize(columns, navigationRows);
+        }
+
+        public TerminalSize categorySize() {
+            return compact ? new TerminalSize(columns, 4) : new TerminalSize(Math.max(24, (columns * 3) / 10), navigationRows);
+        }
+
+        public TerminalSize actionSize() {
+            return compact
+                ? new TerminalSize(columns, 4)
+                : new TerminalSize(Math.max(20, columns - categorySize().getColumns()), navigationRows);
         }
 
         public TerminalSize editorSize() {

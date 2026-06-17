@@ -50,7 +50,7 @@ java -jar target/oracle-script-cli.jar workspace
 
 The workspace is split into:
 
-- Left menu: saved Oracle/PostgreSQL connections, connection creation actions, and language switching.
+- Categorized menu: a category list plus an action pane for Connections, New Connection, Connection Actions, SQL Files, Results Export, Query Library, and Settings/Help.
 - SQL editor: the editable SQL buffer.
 - Results/logs: query output, metadata output, diagnostics, or errors.
 - Status/help: active hints and keyboard guidance.
@@ -61,23 +61,26 @@ The compact fallback accepts text commands such as `help`, `connections`, `use <
 
 ## Keyboard Shortcuts
 
-| Shortcut                              | Action                                                                                       |
-| ------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `F1` or `?`                           | Open help. `?` is handled outside the SQL editor so it remains usable while typing SQL.      |
-| `F2` or `Ctrl+B`                      | Focus the left connections/menu pane.                                                        |
-| `F3` or `Ctrl+E`                      | Focus the SQL editor.                                                                        |
-| `Tab` / `Shift+Tab`                   | Cycle focus through menu, editor, results, and status areas.                                 |
-| `F5` or `Ctrl+R`                      | Execute the current SQL buffer or metadata command.                                          |
-| `F6`                                  | Load a `.sql` file from a typed server filesystem path into the editor.                      |
-| `F9`                                  | Save the current SQL editor text to the local query library.                                 |
-| `F10`                                 | Open/search/load the local query library.                                                    |
-| `F7`                                  | Export the current visible result page as CSV.                                               |
-| `F8`                                  | Export all result pages as CSV after confirmation.                                           |
-| `Enter` in the menu                   | Select the active connection/action; selecting a saved connection moves focus to the editor. |
-| `ArrowUp` / `ArrowDown` in results    | Scroll results vertically.                                                                   |
-| `ArrowLeft` / `ArrowRight` in results | Scroll results horizontally.                                                                 |
-| `PageDown` / `PageUp`                 | Move to the next/previous result page.                                                       |
-| `Esc`                                 | Close/exit the current workspace view.                                                       |
+| Shortcut                              | Action                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| `F1` or `?`                           | Open help. `?` is handled outside the SQL editor so it remains usable while typing SQL. |
+| `F2` or `Ctrl+B`                      | Focus the categorized menu's category list.                                             |
+| `F3` or `Ctrl+E`                      | Focus the SQL editor.                                                                   |
+| `Tab` / `Shift+Tab`                   | Cycle focus through category list, action pane, editor, results, and status areas.      |
+| `F5` or `Ctrl+R`                      | Execute the current SQL buffer or metadata command.                                     |
+| `F6`                                  | Load a `.sql` file from a typed server filesystem path into the editor.                 |
+| `F9`                                  | Save the current SQL editor text to the local query library.                            |
+| `F10`                                 | Open/search/load the local query library.                                               |
+| `F7`                                  | Export the current visible result page as CSV.                                          |
+| `F8`                                  | Export all result pages as CSV after confirmation.                                      |
+| `Enter` on a category                 | Move to its action pane, or run its only action when the category has one action.       |
+| `Enter` on an action                  | Run the selected action; selecting a saved connection moves focus to the editor.        |
+| `ArrowUp` / `ArrowDown` in menu panes | Move through categories or actions; the action pane updates when the category changes.  |
+| `ArrowLeft` / `ArrowRight` in menu    | Move between the category list and action pane.                                         |
+| `ArrowUp` / `ArrowDown` in results    | Scroll results vertically.                                                              |
+| `ArrowLeft` / `ArrowRight` in results | Scroll results horizontally.                                                            |
+| `PageDown` / `PageUp`                 | Move to the next/previous result page.                                                  |
+| `Esc`                                 | Close/exit the current workspace view.                                                  |
 
 `Ctrl+H` may be unreliable in some terminals because it is often interpreted as Backspace. Use `F1` or `?` for dependable help access.
 

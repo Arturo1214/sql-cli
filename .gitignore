@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+**/.DS_Store
+
+# IDE / editor metadata
+.idea/
+.settings/
+.classpath
+.project
+.factorypath
+
+# Agent / local harness state
+.atl/
+.pi/
+**/.pi/
+oracle-script-cli/.gitignore
+
+# Dependencies and build outputs
+node_modules/
+.gradle/
+build/
+bin/
+target/
+**/target/
+
+# Local scratch files
+test.sql

@@ -39,7 +39,7 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
     private BasicWindow activeConnectionDialogWindow;
     private BasicWindow activeHelpWindow;
     private boolean closeRequested;
-    private FocusTarget focusTarget = FocusTarget.EXPLORER;
+    private FocusTarget focusTarget = FocusTarget.CATEGORY_MENU;
     private int resultScrollOffset;
     private int resultHorizontalOffset;
     private TuiLanguage language = TuiLanguage.ENGLISH;
@@ -60,7 +60,7 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
         layout.setMessages(messages());
         components = layout.build(session.dashboardState(), this);
         editorCleanSnapshot = components.sqlEditor().getText();
-        focus(FocusTarget.EXPLORER);
+        focus(FocusTarget.CATEGORY_MENU);
         return components;
     }
 
@@ -68,7 +68,7 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
         layout.setMessages(messages());
         components = layout.build(session.dashboardState(), this, terminalSize);
         editorCleanSnapshot = components.sqlEditor().getText();
-        focus(FocusTarget.EXPLORER);
+        focus(FocusTarget.CATEGORY_MENU);
         return components;
     }
 
@@ -93,7 +93,7 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
             return true;
         }
         if (keyStroke.getKeyType() == KeyType.F2 || (keyStroke.isCtrlDown() && Character.valueOf('b').equals(lowerCharacter(keyStroke)))) {
-            focus(FocusTarget.EXPLORER);
+            focus(FocusTarget.CATEGORY_MENU);
             return true;
         }
         if (
@@ -126,6 +126,23 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
         }
         if (keyStroke.getKeyType() == KeyType.F10) {
             openQueryLibraryDialog();
+            return true;
+        }
+        if (focusTarget == FocusTarget.CATEGORY_MENU && isCategoryNavigation(keyStroke)) {
+            Interactable.Result result = ensureBuilt().categoryList().handleInput(keyStroke);
+            ensureBuilt().refreshSelectedCategory();
+            return result != Interactable.Result.UNHANDLED;
+        }
+        if (focusTarget == FocusTarget.ACTION_PANE && isActionNavigation(keyStroke)) {
+            Interactable.Result result = ensureBuilt().actionPane().handleInput(keyStroke);
+            return result != Interactable.Result.UNHANDLED;
+        }
+        if (focusTarget == FocusTarget.CATEGORY_MENU && keyStroke.getKeyType() == KeyType.ArrowRight) {
+            focus(FocusTarget.ACTION_PANE);
+            return true;
+        }
+        if (focusTarget == FocusTarget.ACTION_PANE && keyStroke.getKeyType() == KeyType.ArrowLeft) {
+            focus(FocusTarget.CATEGORY_MENU);
             return true;
         }
         if (focusTarget == FocusTarget.EDITOR && isEditorTextInput(keyStroke)) {
@@ -168,9 +185,18 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
 
     public void handleEnter() {
         Gui2WorkspaceLayout.WorkspaceComponents current = ensureBuilt();
-        int selectedIndex = current.explorer().getSelectedIndex();
-        ensureBuilt().explorer().runSelectedItem();
-        if (selectedIndex >= 0 && selectedIndex < session.dashboardState().connections().size()) {
+        if (focusTarget == FocusTarget.CATEGORY_MENU) {
+            Gui2WorkspaceLayout.NavigationCategory category = current.selectedCategory();
+            if (category != null && category.actions().size() == 1) {
+                current.actionPane().runSelectedItem();
+                return;
+            }
+            focus(FocusTarget.ACTION_PANE);
+            return;
+        }
+        Gui2WorkspaceLayout.NavigationAction action = current.selectedAction();
+        current.actionPane().runSelectedItem();
+        if (action != null && action.connectionIndex() != null) {
             focus(FocusTarget.EDITOR);
         }
     }
@@ -743,7 +769,12 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
         KeyType keyType = keyStroke.getKeyType();
         if (keyType == KeyType.Enter) {
             Gui2WorkspaceLayout.WorkspaceComponents current = ensureBuilt();
-            if (focusTarget == FocusTarget.EXPLORER || current.explorer().isFocused()) {
+            if (
+                focusTarget == FocusTarget.CATEGORY_MENU ||
+                focusTarget == FocusTarget.ACTION_PANE ||
+                current.categoryList().isFocused() ||
+                current.actionPane().isFocused()
+            ) {
                 return handleKeyStroke(keyStroke);
             }
             return false;
@@ -1148,9 +1179,12 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
     private String selectedConnectionName() {
         WorkspaceDashboardRenderer.DashboardState state = session.dashboardState();
         Gui2WorkspaceLayout.WorkspaceComponents current = components;
-        int selectedIndex = current == null ? -1 : current.explorer().getSelectedIndex();
-        if (selectedIndex >= 0 && selectedIndex < state.connections().size()) {
-            return state.connections().get(selectedIndex).name();
+        Gui2WorkspaceLayout.NavigationAction action = current == null ? null : current.selectedAction();
+        if (action != null && action.connectionIndex() != null) {
+            int selectedIndex = action.connectionIndex().intValue();
+            if (selectedIndex >= 0 && selectedIndex < state.connections().size()) {
+                return state.connections().get(selectedIndex).name();
+            }
         }
         return session.activeConnectionName();
     }
@@ -1550,9 +1584,12 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
     private void focus(FocusTarget target) {
         focusTarget = target;
         Gui2WorkspaceLayout.WorkspaceComponents current = ensureBuilt();
-        if (target == FocusTarget.EXPLORER) {
-            current.window().setFocusedInteractable(current.explorer());
-            current.explorer().takeFocus();
+        if (target == FocusTarget.CATEGORY_MENU) {
+            current.window().setFocusedInteractable(current.categoryList());
+            current.categoryList().takeFocus();
+        } else if (target == FocusTarget.ACTION_PANE) {
+            current.window().setFocusedInteractable(current.actionPane());
+            current.actionPane().takeFocus();
         } else if (target == FocusTarget.EDITOR) {
             current.window().setFocusedInteractable(current.sqlEditor());
             current.sqlEditor().takeFocus();
@@ -1641,6 +1678,14 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
         );
     }
 
+    private static boolean isCategoryNavigation(KeyStroke keyStroke) {
+        return keyStroke.getKeyType() == KeyType.ArrowDown || keyStroke.getKeyType() == KeyType.ArrowUp;
+    }
+
+    private static boolean isActionNavigation(KeyStroke keyStroke) {
+        return keyStroke.getKeyType() == KeyType.ArrowDown || keyStroke.getKeyType() == KeyType.ArrowUp;
+    }
+
     private boolean shouldHandleHelpShortcut(KeyStroke keyStroke) {
         return isNonTypingHelpShortcut(keyStroke) || (isQuestionHelpShortcut(keyStroke) && focusTarget != FocusTarget.EDITOR);
     }
@@ -1674,7 +1719,8 @@ public final class Gui2WorkspaceController implements Gui2WorkspaceLayout.Worksp
     }
 
     private enum FocusTarget {
-        EXPLORER("explorer"),
+        CATEGORY_MENU("category"),
+        ACTION_PANE("action"),
         EDITOR("editor"),
         RESULTS("results"),
         FOOTER("footer");
