@@ -24,14 +24,14 @@ public class OracleScriptCliDocumentationTest {
         assertTrue(readme.contains("open the TUI"));
         assertTrue(readme.contains("java -jar target/oracle-script-cli.jar workspace"));
         assertTrue(readme.contains("Database Script Workspace"));
-        assertTrue(readme.contains("Left menu"));
+        assertTrue(readme.contains("Categorized menu"));
         assertTrue(readme.contains("SQL editor"));
         assertTrue(readme.contains("Results/logs"));
         assertTrue(readme.contains("Ctrl+R"));
         assertTrue(readme.contains("Execute the current SQL buffer"));
         assertTrue(readme.contains("Open help"));
         assertFalse(readme.contains("Ctrl+H` shows help"));
-        assertTrue(readme.contains("Select the active connection/action"));
+        assertTrue(readme.contains("Run the selected action"));
         assertTrue(readme.contains("New Oracle"));
         assertTrue(readme.contains("New PostgreSQL"));
         assertTrue(readme.contains("uses a constrained environment selector"));

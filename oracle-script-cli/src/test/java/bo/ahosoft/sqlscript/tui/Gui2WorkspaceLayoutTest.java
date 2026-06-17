@@ -46,8 +46,14 @@ public class Gui2WorkspaceLayoutTest {
         assertEquals("Database Script Workspace", components.window().getTitle());
         assertSame(components.root(), components.window().getComponent());
         assertTrue(components.root() instanceof Panel);
-        assertTrue(components.explorer() instanceof ActionListBox);
-        assertEquals(13, components.explorer().getItemCount());
+        assertTrue(components.categoryList() instanceof ActionListBox);
+        assertTrue(components.actionPane() instanceof ActionListBox);
+        assertEquals(7, components.categoryList().getItemCount());
+        assertEquals("Connections", components.categoryList().getItemAt(0).toString());
+        assertEquals("New Connection", components.categoryList().getItemAt(1).toString());
+        assertEquals(2, components.actionPane().getItemCount());
+        assertEquals("  [DEV] local [ORACLE]", components.actionPane().getItemAt(0).toString());
+        assertEquals("* [DEV] reporting [POSTGRESQL]", components.actionPane().getItemAt(1).toString());
         assertTrue(components.sqlEditor() instanceof TextBox);
         assertEquals("select *\nfrom users", components.sqlEditor().getText());
         assertFalse(components.sqlEditor().isReadOnly());
@@ -56,7 +62,7 @@ public class Gui2WorkspaceLayoutTest {
         assertTrue(components.helpText().getText().contains("Ctrl+R run"));
         assertTrue(components.helpText().getText().contains("F1/? help"));
         assertFalse(components.helpText().getText().contains("Ctrl+H help"));
-        assertFalse(components.explorer().toString().contains("Tables"));
+        assertFalse(components.actionPane().toString().contains("Tables"));
     }
 
     @Test
@@ -84,7 +90,13 @@ public class Gui2WorkspaceLayoutTest {
 
         Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout().build(state);
 
-        assertEquals(8, components.explorer().getItemCount());
+        assertEquals(7, components.categoryList().getItemCount());
+        assertEquals(0, components.actionPane().getItemCount());
+        components.selectCategory(1);
+        assertEquals("New Connection", components.categoryList().getItemAt(1).toString());
+        assertEquals(2, components.actionPane().getItemCount());
+        assertEquals("New Oracle connection", components.actionPane().getItemAt(0).toString());
+        assertEquals("New PostgreSQL connection", components.actionPane().getItemAt(1).toString());
         assertEquals("", components.sqlEditor().getText());
         assertEquals("No results yet", components.resultsText().getText());
         assertEquals("Status: Ready | Active: none", components.statusText().getText());
@@ -93,7 +105,7 @@ public class Gui2WorkspaceLayoutTest {
     @Test
     public void explorerKeepsVisibleSelectionAtNavigationBoundaries() {
         Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout().build(stateWithConnection());
-        ActionListBox explorer = components.explorer();
+        ActionListBox explorer = components.categoryList();
         explorer.takeFocus();
 
         for (int i = 0; i < 20; i++) {
@@ -114,10 +126,11 @@ public class Gui2WorkspaceLayoutTest {
         Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout()
             .build(stateWithConnection(), Gui2WorkspaceLayout.WorkspaceUiActions.noop(), new TerminalSize(120, 36));
 
-        assertEquals(120, components.explorer().getPreferredSize().getColumns());
+        assertEquals(36, components.categoryList().getPreferredSize().getColumns());
+        assertTrue(components.actionPane().getPreferredSize().getColumns() > components.categoryList().getPreferredSize().getColumns());
         assertEquals(120, components.sqlEditor().getPreferredSize().getColumns());
         assertTrue(components.resultsPanel().getPreferredSize().getRows() >= 8);
-        assertFalse(new TerminalSize(28, 12).equals(components.explorer().getPreferredSize()));
+        assertFalse(new TerminalSize(28, 12).equals(components.actionPane().getPreferredSize()));
         assertFalse(new TerminalSize(60, 12).equals(components.sqlEditor().getPreferredSize()));
         assertTrue(components.helpText().getText().contains("Esc close"));
     }
@@ -132,14 +145,17 @@ public class Gui2WorkspaceLayoutTest {
         );
 
         layout.resize(components, new TerminalSize(72, 18));
-        assertEquals(72, components.explorer().getPreferredSize().getColumns());
+        assertEquals(72, components.categoryList().getPreferredSize().getColumns());
+        assertEquals(72, components.actionPane().getPreferredSize().getColumns());
         assertEquals(72, components.sqlEditor().getPreferredSize().getColumns());
-        assertTrue(components.explorer().getPreferredSize().getRows() >= 4);
+        assertTrue(components.categoryList().getPreferredSize().getRows() >= 4);
+        assertTrue(components.actionPane().getPreferredSize().getRows() >= 4);
         assertTrue(components.sqlEditor().getPreferredSize().getRows() >= 6);
         assertTrue(components.resultsPanel().getPreferredSize().getRows() >= 3);
 
         layout.resize(components, new TerminalSize(160, 48));
-        assertEquals(160, components.explorer().getPreferredSize().getColumns());
+        assertEquals(48, components.categoryList().getPreferredSize().getColumns());
+        assertTrue(components.actionPane().getPreferredSize().getColumns() > components.categoryList().getPreferredSize().getColumns());
         assertEquals(160, components.sqlEditor().getPreferredSize().getColumns());
         assertTrue(components.sqlEditor().getPreferredSize().getRows() >= 24);
         assertTrue(components.resultsPanel().getPreferredSize().getRows() >= 12);
@@ -151,7 +167,8 @@ public class Gui2WorkspaceLayoutTest {
             .build(stateWithConnection(), Gui2WorkspaceLayout.WorkspaceUiActions.noop(), new TerminalSize(44, 16));
 
         assertPaneSizesFit(components, 44);
-        assertEquals(44, components.explorer().getPreferredSize().getColumns());
+        assertEquals(44, components.categoryList().getPreferredSize().getColumns());
+        assertEquals(44, components.actionPane().getPreferredSize().getColumns());
         assertEquals(44, components.sqlEditor().getPreferredSize().getColumns());
         assertEquals(components.resultsPanel().getPreferredSize().getColumns(), components.resultsText().getPreferredSize().getColumns());
     }
@@ -180,7 +197,8 @@ public class Gui2WorkspaceLayoutTest {
         Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout()
             .build(stateWithConnection(), Gui2WorkspaceLayout.WorkspaceUiActions.noop(), new TerminalSize(200, 48));
 
-        assertEquals(200, components.explorer().getPreferredSize().getColumns());
+        assertEquals(60, components.categoryList().getPreferredSize().getColumns());
+        assertEquals(140, components.actionPane().getPreferredSize().getColumns());
         assertEquals(200, components.sqlEditor().getPreferredSize().getColumns());
         assertEquals(200, components.resultsPanel().getPreferredSize().getColumns());
         assertEquals(components.sqlEditor().getPreferredSize().getColumns(), components.resultsPanel().getPreferredSize().getColumns());
@@ -188,45 +206,68 @@ public class Gui2WorkspaceLayoutTest {
     }
 
     @Test
-    public void explorerIncludesKeyboardAccessibleSupportWorkflowActions() {
+    public void categorizedMenuGroupsKeyboardAccessibleSupportWorkflowActions() {
         RecordingActions actions = new RecordingActions();
         Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout().build(stateWithConnection(), actions);
 
-        components.explorer().setSelectedIndex(6);
-        components.explorer().runSelectedItem();
-        components.explorer().setSelectedIndex(7);
-        components.explorer().runSelectedItem();
-        components.explorer().setSelectedIndex(8);
-        components.explorer().runSelectedItem();
-        components.explorer().setSelectedIndex(9);
-        components.explorer().runSelectedItem();
-        components.explorer().setSelectedIndex(10);
-        components.explorer().runSelectedItem();
+        components.selectCategory(3);
+        components.actionPane().runSelectedItem();
+        components.selectCategory(5);
+        components.actionPane().setSelectedIndex(0);
+        components.actionPane().runSelectedItem();
+        components.actionPane().setSelectedIndex(1);
+        components.actionPane().runSelectedItem();
+        components.selectCategory(4);
+        components.actionPane().setSelectedIndex(0);
+        components.actionPane().runSelectedItem();
+        components.actionPane().setSelectedIndex(1);
+        components.actionPane().runSelectedItem();
 
         assertEquals("load,save-library,open-library,current,all", actions.calls);
-        assertEquals("Load SQL File (F6)", components.explorer().getItemAt(6).toString());
-        assertEquals("Save Query to Library (F9)", components.explorer().getItemAt(7).toString());
-        assertEquals("Open Query Library (F10)", components.explorer().getItemAt(8).toString());
-        assertEquals("Export Current Page CSV (F7)", components.explorer().getItemAt(9).toString());
-        assertEquals("Export All Pages CSV (F8)", components.explorer().getItemAt(10).toString());
+        assertEquals("SQL Files", components.categoryList().getItemAt(3).toString());
+        assertEquals("Query Library", components.categoryList().getItemAt(5).toString());
+        assertEquals("Results Export", components.categoryList().getItemAt(4).toString());
     }
 
     @Test
-    public void explorerIncludesKeyboardActionsForSelectedConnection() {
+    public void categorizedMenuSeparatesNewConnectionActionsFromSavedConnections() {
         RecordingActions actions = new RecordingActions();
         Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout().build(stateWithConnection(), actions);
 
-        components.explorer().setSelectedIndex(1);
-        components.explorer().runSelectedItem();
-        components.explorer().setSelectedIndex(2);
-        components.explorer().runSelectedItem();
-        components.explorer().setSelectedIndex(3);
-        components.explorer().runSelectedItem();
+        components.selectCategory(0);
+        assertEquals(1, components.actionPane().getItemCount());
+        assertEquals("* [DEV] reporting [POSTGRESQL]", components.actionPane().getItemAt(0).toString());
+
+        components.selectCategory(1);
+        assertEquals("New Connection", components.categoryList().getItemAt(1).toString());
+        assertEquals(2, components.actionPane().getItemCount());
+        assertEquals("New Oracle connection", components.actionPane().getItemAt(0).toString());
+        assertEquals("New PostgreSQL connection", components.actionPane().getItemAt(1).toString());
+        components.actionPane().setSelectedIndex(0);
+        components.actionPane().runSelectedItem();
+        components.actionPane().setSelectedIndex(1);
+        components.actionPane().runSelectedItem();
+
+        assertEquals("new-ORACLE,new-POSTGRESQL", actions.calls);
+    }
+
+    @Test
+    public void categorizedMenuIncludesKeyboardActionsForSelectedConnection() {
+        RecordingActions actions = new RecordingActions();
+        Gui2WorkspaceLayout.WorkspaceComponents components = new Gui2WorkspaceLayout().build(stateWithConnection(), actions);
+
+        components.selectCategory(2);
+        components.actionPane().setSelectedIndex(0);
+        components.actionPane().runSelectedItem();
+        components.actionPane().setSelectedIndex(1);
+        components.actionPane().runSelectedItem();
+        components.actionPane().setSelectedIndex(2);
+        components.actionPane().runSelectedItem();
 
         assertEquals("edit,test,delete", actions.calls);
-        assertEquals("Edit selected connection", components.explorer().getItemAt(1).toString());
-        assertEquals("Test selected connection", components.explorer().getItemAt(2).toString());
-        assertEquals("Delete selected connection", components.explorer().getItemAt(3).toString());
+        assertEquals("Edit selected connection", components.actionPane().getItemAt(0).toString());
+        assertEquals("Test selected connection", components.actionPane().getItemAt(1).toString());
+        assertEquals("Delete selected connection", components.actionPane().getItemAt(2).toString());
     }
 
     @Test
@@ -235,7 +276,8 @@ public class Gui2WorkspaceLayoutTest {
             .build(stateWithConnection(), Gui2WorkspaceLayout.WorkspaceUiActions.noop(), new TerminalSize(143, 40));
 
         assertEquals(143, components.root().getPreferredSize().getColumns());
-        assertEquals(143, components.explorer().getPreferredSize().getColumns());
+        assertEquals(42, components.categoryList().getPreferredSize().getColumns());
+        assertEquals(101, components.actionPane().getPreferredSize().getColumns());
         assertEquals(143, components.sqlEditor().getPreferredSize().getColumns());
         assertEquals(143, components.resultsPanel().getPreferredSize().getColumns());
         assertEquals(143, components.resultsText().getPreferredSize().getColumns());
@@ -266,7 +308,9 @@ public class Gui2WorkspaceLayoutTest {
 
         public void selectConnection(int index) {}
 
-        public void openConnectionDialog(DatabaseType databaseType) {}
+        public void openConnectionDialog(DatabaseType databaseType) {
+            calls = append(calls, "new-" + databaseType.name());
+        }
 
         public void switchLanguage() {}
 
@@ -308,9 +352,11 @@ public class Gui2WorkspaceLayoutTest {
     }
 
     private static void assertPaneSizesFit(Gui2WorkspaceLayout.WorkspaceComponents components, int terminalColumns) {
-        int explorerColumns = components.explorer().getPreferredSize().getColumns();
+        int explorerColumns = components.categoryList().getPreferredSize().getColumns();
+        int actionColumns = components.actionPane().getPreferredSize().getColumns();
         int rightColumns = components.sqlEditor().getPreferredSize().getColumns();
         assertTrue("explorer width should fit terminal", explorerColumns <= terminalColumns);
+        assertTrue("action width should fit terminal", actionColumns <= terminalColumns);
         assertTrue("editor width should fit terminal", rightColumns <= terminalColumns);
         assertEquals(rightColumns, components.resultsPanel().getPreferredSize().getColumns());
     }
